@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>💥 Chaos Roulette</title>
+<style>
+:root{
+  --bg:#08080b; --panel:#101018; --panel2:#171722; --line:#26263a;
+  --red:#e63946; --red2:#ff5c6c; --gold:#f4b942; --green:#4ade80;
+  --blue:#60a5fa; --purple:#a78bfa; --dim:#7a7a92; --text:#eaeaf2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:
+    radial-gradient(ellipse at 50% -10%, #2a0a14 0%, transparent 55%),
+    radial-gradient(ellipse at 90% 110%, #10102a 0%, transparent 50%),
+    var(--bg);
+  color:var(--text); min-height:100vh; padding:10px; overflow-x:hidden;
+}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding-bottom:20px}
+
+/* topbar */
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  background:linear-gradient(90deg,#1a0a12,#12121c);border:1px solid var(--line);
+  border-radius:12px;padding:10px 16px}
+.brand{font-weight:900;letter-spacing:2px;font-size:15px;
+  background:linear-gradient(90deg,#ff5c6c,#f4b942);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hud{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px;font-family:"Courier New",monospace;color:var(--dim)}
+.hud b{color:var(--text)}
+.hud .live{color:var(--red2);font-weight:bold}
+.hud .chaos{color:var(--purple);font-weight:bold}
+
+/* players */
+.players{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pcard{
+  flex:1 1 150px;min-width:140px;max-width:230px;
+  background:linear-gradient(160deg,#181822,#101018);
+  border:1px solid var(--line);border-radius:12px;padding:9px 11px;
+  position:relative;transition:.25s;font-size:12px;
+}
+.pcard.active{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 0 22px rgba(230,57,70,.35);transform:translateY(-2px)}
+.pcard.dead{opacity:.38;filter:grayscale(.8)}
+.pcard.you{border-left:3px solid var(--gold)}
+.pname{font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px}
+.pname .ab{font-size:14px;opacity:.9}
+.php{font-size:13px;letter-spacing:1px;margin-bottom:3px}
+.prow{display:flex;justify-content:space-between;color:var(--dim);font-family:"Courier New",monospace;font-size:11px}
+.pitems{font-size:13px;margin-top:4px;min-height:16px;letter-spacing:1px}
+.pstat{font-size:12px;margin-top:2px;min-height:14px}
+.turnflag{position:absolute;top:-9px;right:8px;background:var(--red);color:#fff;font-size:9px;
+  font-weight:900;padding:1px 7px;border-radius:8px;letter-spacing:1px}
+
+/* mid */
+.mid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px}
+@media(max-width:760px){.mid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.panel h2{font-size:11px;letter-spacing:2px;color:var(--dim);font-weight:700;margin-bottom:6px;text-transform:uppercase}
+
+.chambers{display:flex;gap:9px;justify-content:center;padding:6px 0 4px;flex-wrap:wrap}
+.chamber{
+  width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:19px;font-weight:bold;font-family:"Courier New",monospace;
+  background:radial-gradient(circle at 35% 28%, #2c2c3e, #0d0d15);
+  border:2px solid #2f2f46;color:#5a5a72;transition:.2s;
+}
+.chamber.current{border-color:var(--red);color:#fff;box-shadow:0 0 18px rgba(230,57,70,.55);animation:pulse 1.15s infinite}
+.chamber.fired{opacity:.4;border-color:#1c1c28;background:#0a0a10}
+@keyframes pulse{50%{box-shadow:0 0 30px rgba(230,57,70,.95)}}
+.note{text-align:center;font-size:11px;color:var(--dim);font-family:"Courier New",monospace;min-height:16px}
+
+.logpanel{display:flex;flex-direction:column}
+.log{height:196px;overflow-y:auto;font-family:"Courier New",monospace;font-size:11.5px;line-height:1.55;
+  display:flex;flex-direction:column;gap:1px;padding-right:4px}
+.log::-webkit-scrollbar{width:5px}
+.log::-webkit-scrollbar-thumb{background:#2a2a3e;border-radius:3px}
+.log div{opacity:.92;word-break:break-word}
+.log .head{color:var(--gold);font-weight:bold;margin-top:4px}
+.log .turn{color:var(--blue);font-weight:bold;margin-top:3px}
+.log .live{color:var(--red2);font-weight:bold}
+.log .blank{color:var(--dim)}
+.log .dmg{color:#ff8a8a}
+.log .death{color:#ff2b3d;font-weight:bold}
+.log .item{color:var(--green)}
+.log .ability{color:var(--purple)}
+.log .info{color:#7dd3fc}
+.log .shot{color:#c9c9dd}
+
+/* actions */
+.actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;min-height:44px;align-items:center}
+.btn{
+  background:linear-gradient(180deg,#232332,#171722);color:var(--text);
+  border:1px solid #35354e;border-radius:9px;padding:9px 14px;font-size:12.5px;font-weight:700;
+  cursor:pointer;transition:.15s;font-family:inherit;
+}
+.btn:hover{background:linear-gradient(180deg,#2e2e42,#1e1e2c);border-color:#4a4a6a;transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.danger{background:linear-gradient(180deg,#3a1218,#240a10);border-color:#6b1f2c;color:#ff8b96}
+.btn.danger:hover{background:linear-gradient(180deg,#521a24,#340e16);border-color:var(--red)}
+.btn.item{border-color:#2c5540;color:#8ff0b5}
+.btn.ability{border-color:#4a3a72;color:#c3b0ff}
+.btn.primary{background:linear-gradient(180deg,#a3212f,#6b1220);border-color:var(--red);color:#fff}
+.btn.primary:hover{background:linear-gradient(180deg,#c92a3b,#8a1728)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.waiting{color:var(--dim);font-size:12px;font-family:"Courier New",monospace;letter-spacing:1px}
+
+/* overlay / modals */
+.overlay{
+  position:fixed;inset:0;background:rgba(4,4,8,.86);backdrop-filter:blur(5px);
+  display:none;align-items:center;justify-content:center;padding:16px;z-index:100;overflow-y:auto;
+}
+.overlay.show{display:flex}
+.modal{
+  background:linear-gradient(170deg,#16161f,#0c0c12);border:1px solid #2e2e44;border-radius:16px;
+  padding:22px;max-width:520px;width:100%;box-shadow:0 24px 70px rgba(0,0,0,.8);text-align:center;
+  animation:pop .22s ease;
+}
+.modal.wide{max-width:820px}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h1{font-size:26px;letter-spacing:3px;margin-bottom:6px;
+  background:linear-gradient(90deg,#ff5c6c,#f4b942);-webkit-background-clip:text;background-clip:text;color:transparent}
+.modal h2{font-size:15px;letter-spacing:2px;color:var(--gold);margin-bottom:14px;text-transform:uppercase}
+.modal p{font-size:12.5px;color:var(--dim);line-height:1.6;margin-bottom:14px}
+.mbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+
+.ability-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-top:6px}
+.abtn{
+  background:#14141e;border:1px solid #2a2a40;border-radius:10px;padding:10px;cursor:pointer;
+  transition:.15s;text-align:left;
+}
+.abtn:hover{border-color:var(--red);background:#1d1020;transform:translateY(-2px)}
+.abtn .ai{font-size:20px}
+.abtn .an{font-weight:800;font-size:12px;margin:3px 0}
+.abtn .ad{font-size:10.5px;color:var(--dim);line-height:1.4}
+
+.targetlist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+
+/* shop */
+.shopcoins{font-size:20px;color:var(--gold);font-weight:900;margin-bottom:12px;font-family:"Courier New",monospace}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-bottom:14px}
+.shopitem{
+  background:#14141e;border:1px solid #2a2a40;border-radius:10px;padding:9px;cursor:pointer;
+  transition:.15s;text-align:left;
+}
+.shopitem:hover{border-color:var(--green);background:#0f1a16;transform:translateY(-2px)}
+.shopitem.poor{opacity:.35;cursor:not-allowed;pointer-events:none}
+.si-icon{font-size:18px}
+.si-name{font-weight:800;font-size:11.5px;margin:2px 0}
+.si-desc{font-size:10px;color:var(--dim);line-height:1.35;min-height:26px}
+.si-cost{font-size:11px;color:var(--gold);font-weight:800;margin-top:4px;font-family:"Courier New",monospace}
+.shoprow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.shopinv{font-size:12px;color:var(--dim);margin-top:12px;font-family:"Courier New",monospace;letter-spacing:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">💥 CHAOS ROULETTE</div>
+    <div class="hud" id="hud"></div>
+  </header>
+  <div class="players" id="players"></div>
+  <div class="mid">
+    <section class="panel">
+      <h2>The Chamber</h2>
+      <div class="chambers" id="chambers"></div>
+      <div class="note" id="note"></div>
+    </section>
+    <section class="panel logpanel">
+      <h2>Table Talk</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+  <div class="actions" id="actions"></div>
+</div>
+<div class="overlay" id="overlay"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   CHAOS ROULETTE — game engine
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ---------- Data ---------- */
+const ABILITIES = {
+  sixth:      {name:'Sixth Sense',   icon:'👁️', active:true,  desc:'Once per round: peek at the next chamber (only you see it).'},
+  hotpotato:  {name:'Hot Potato',    icon:'🥵', active:true,  desc:'Once per round: force a player to take your next shot.'},
+  juggernaut: {name:'Juggernaut',    icon:'🗿', active:false, desc:'Once per game: survive one live round with 0 damage.'},
+  sleight:    {name:'Sleight of Hand',icon:'🃏',active:true,  desc:'Once per round: swap the current chamber with a random one.'},
+  echo:       {name:'Echo',          icon:'📢', active:false, desc:'If you get hit, the shooter takes 1 damage too.'},
+  lucky:      {name:'Lucky Bastard', icon:'🍀', active:false, desc:'25% chance any live round aimed at you is a dud.'},
+  timethief:  {name:'Time Thief',    icon:'⏳', active:true,  desc:"Once per round: steal a player's next turn and take it yourself."},
+  overcharge: {name:'Overcharge',    icon:'💢', active:false, desc:'Your live rounds deal 2 damage instead of 1.'},
+  mimic:      {name:'Mimic',         icon:'🎭', active:true,  desc:"Once per round: copy another player's ability for one use."},
+  galaxy:     {name:'Galaxy Brain',  icon:'🧠', active:false, desc:'At the start of each round, privately learn one live chamber.'}
+};
+
+const ITEMS = {
+  glass:     {name:'Magnifying Glass', icon:'🔍', cost:3,  desc:'Reveal the current chamber to everyone.'},
+  beer:      {name:'Beer',             icon:'🍺', cost:3,  desc:'Eject the current chamber (revealed & discarded).'},
+  cig:       {name:'Cigarette',        icon:'🚬', cost:4,  desc:'Heal 1 HP.'},
+  saw:       {name:'Handsaw',          icon:'🪚', cost:5,  desc:'Your next shot deals 2 damage.'},
+  cuffs:     {name:'Handcuffs',        icon:'🔗', cost:6,  desc:"Skip a player's next turn."},
+  magnate:   {name:'Magnate',          icon:'🧲', cost:7,  desc:'Force the next chamber to be a blank.'},
+  grenade:   {name:'Grenade',          icon:'💣', cost:8,  desc:'Deal 1 damage to ALL players (including you).'},
+  dice:      {name:'Loaded Dice',      icon:'🎲', cost:10, desc:'Reroll the entire chamber.'},
+  adrenaline:{name:'Adrenaline',       icon:'❤️‍🔥',cost:12, desc:'Take an extra turn immediately.'},
+  kevlar:    {name:'Kevlar Vest',      icon:'🛡️', cost:15, desc:'Block the next damage you take (persists).'},
+  mirror:    {name:'Mirror Shard',     icon:'🪞', cost:18, desc:'Reflect the next live round aimed at you.'},
+  dealer:    {name:"Dealer's Choice",  icon:'☠️', cost:25, desc:'Secretly reorder the entire chamber.'}
+};
+
+const CHAOS_EVENTS = [
+  {id:'reverse', icon:'🔄', name:'Reverse Day',   desc:'Turn order reverses for the round.'},
+  {id:'sale',    icon:'💸', name:'Clearance Sale',desc:'All shop items are half price.'},
+  {id:'double',  icon:'💥', name:'Double Trouble',desc:'All damage is doubled.'},
+  {id:'mystery', icon:'🎰', name:'Mystery Box',   desc:'Every player gets a random free item.'},
+  {id:'blackout',icon:'🕳️', name:'Blackout',      desc:'Abilities are disabled this round.'},
+  {id:'rat',     icon:'🐀', name:'Rat Mode',      desc:'The player with the lowest HP goes first.'}
+];
+
+const BOT_NAMES = ['Vex','Rook','Nyx','Jinx','Grim'];
+const TAUNTS = [
+  '"I\'ve seen scarier things in a vending machine."',
+  '"Your trigger discipline is a cry for help."',
+  '"I\'d say good luck, but we both know how this ends."',
+  '"This gun has better odds than your poker face."',
+  '"Sweating is just your body admitting I\'m right."',
+  '"I hope you stretched before reaching that far."',
+  '"Statistically, you\'re already dead. Just politely waiting."',
+  '"Hold still, I\'m making a point."'
+];
+
+/* ---------- Utils ---------- */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Math.floor(Math.random() * n);
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
+function pick(a){ return a[rnd(a.length)]; }
+
+let G = null;
+
+/* ---------- Modal helpers ---------- */
+function modal(html, buttons){
+  return new Promise(resolve => {
+    const ov = $('#overlay');
+    ov.innerHTML = `<div class="modal">${html}<div class="mbtns"></div></div>`;
+    const bd = ov.querySelector('.mbtns');
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (b.cls || '');
+      btn.textContent = b.label;
+      btn.onclick = () => { ov.classList.remove('show'); ov.innerHTML=''; resolve(b.value); };
+      bd.appendChild(btn);
+    });
+    ov.classList.add('show');
+  });
+}
+function closeOverlay(){ const ov = $('#overlay'); ov.classList.remove('show'); ov.innerHTML=''; }
+
+/* ---------- Logging ---------- */
+function log(msg, cls=''){
+  G.log.push({msg, cls});
+  if(G.log.length > 300) G.log.shift();
+  renderLog();
+}
+function renderLog(){
+  const el = $('#log');
+  el.innerHTML = G.log.map(l => `<div class="${l.cls}">${l.msg}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PLAYER + STATE
+   ═══════════════════════════════════════════════════════════════ */
+function makePlayer(id, name, isHuman, ability){
+  return {
+    id, name, isHuman, ability,
+    hp: 3, coins: 10, alive: true,
+    items: [],
+    usedThisRound: {}, usedThisGame: {},
+    knowledge: {},
+    kevlar:false, mirror:false, sawed:false,
+    skip:0, boughtBack:false,
+    extraTurn:false, extraAbility:null, hotPotato:null,
+    roundWins:0
+  };
+}
+function hasAbility(p, id){
+  return p.alive && (p.ability === id || p.extraAbility === id);
+}
+function alivePlayers(){ return G.players.filter(p => p.alive); }
+function curPlayer(){ return G.order[G.turnIdx]; }
+function hasItem(p, key){ return p.items.includes(key); }
+
+/* ═══════════════════════════════════════════════════════════════
+   START
+   ═══════════════════════════════════════════════════════════════ */
+function startScreen(){
+  const ov = $('#overlay');
+  ov.innerHTML = `
+    <div class="modal">
+      <h1>💥 CHAOS ROULETTE</h1>
+      <p class="tag" style="color:var(--red2);font-family:'Courier New',monospace;letter-spacing:1px;margin-bottom:16px">
+        Six chambers. One live round. Zero chill.
+      </p>
+      <p>You are the player marked <b style="color:var(--gold)">YOU</b>. Everyone else is a bloodthirsty bot.
+         Survive, shoot, lie, and claw your way to <b>3 round wins</b>.</p>
+      <p style="margin-bottom:6px;color:var(--text);font-weight:700">How many players?</p>
+      <div class="mbtns" id="pcount"></div>
+    </div>`;
+  const pc = ov.querySelector('#pcount');
+  for(let n = 2; n <= 6; n++){
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = n + ' players';
+    b.onclick = () => { closeOverlay(); beginMatch(n); };
+    pc.appendChild(b);
+  }
+  ov.classList.add('show');
+}
+
+async function beginMatch(playerCount){
+  G = {
+    players: [], round: 1, turnIdx: 0, order: [],
+    chambers: [], pos: 0, liveCount: 2, log: [],
+    chaos: null, dmgMult: 1, blackout: false, sale: false,
+    turnsSinceDamage: 0, over: false
+  };
+  const ability = await pickAbilityScreen();
+  G.players.push(makePlayer(0, 'You', true, ability));
+  const names = shuffle([...BOT_NAMES]);
+  for(let i = 1; i < playerCount; i++){
+    const abil = pick(Object.keys(ABILITIES));
+    G.players.push(makePlayer(i, names[i-1], false, abil));
+  }
+  G.order = [...G.players];
+  runMatch();
+}
+
+function pickAbilityScreen(){
+  return new Promise(resolve => {
+    const ov = $('#overlay');
+    let html = `<h2>Choose your ability</h2><div class="ability-grid">`;
+    Object.entries(ABILITIES).forEach(([id,a]) => {
+      html += `<div class="abtn" data-id="${id}">
+        <div class="ai">${a.icon}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div></div>`;
+    });
+    html += `</div>`;
+    ov.innerHTML = `<div class="modal wide">${html}</div>`;
+    ov.classList.add('show');
+    ov.querySelectorAll('.abtn').forEach(el => {
+      el.onclick = () => { closeOverlay(); resolve(el.dataset.id); };
+    });
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MATCH / ROUND FLOW
+   ═══════════════════════════════════════════════════════════════ */
+async function runMatch(){
+  while(!G.over){
+    await runRound();
+    if(G.over) break;
+    await shopPhase();
+    G.round++;
+    if(G.players.some(p => p.roundWins >= 3)) { G.over = true; break; }
+  }
+  showMatchEnd();
+}
+
+function setupRound(){
+  G.pos = 0;
+  G.chaos = null;
+  G.dmgMult = 1;
+  G.blackout = false;
+  G.sale = false;
+  G.turnsSinceDamage = 0;
+  G.liveCount = Math.min(5, 2 + Math.floor((G.round - 1) / 3));
+
+  G.players.forEach(p => {
+    p.hp = 3; p.alive = true; p.boughtBack = false;
+    p.usedThisRound = {}; p.knowledge = {};
+    p.extraAbility = null; p.hotPotato = null;
+    p.skip = 0; p.sawed = false; p.extraTurn = false;
+  });
+
+  buildChamber();
+  G.order = [...G.players];
+  G.turnIdx = rnd(G.order.length);
+
+  // Chaos event every 5 rounds
+  if(G.round % 5 === 0){
+    G.chaos = pick(CHAOS_EVENTS);
+    if(G.chaos.id === 'reverse')  G.order.reverse();
+    if(G.chaos.id === 'sale')     G.sale = true;
+    if(G.chaos.id === 'double')   G.dmgMult = 2;
+    if(G.chaos.id === 'blackout') G.blackout = true;
+    if(G.chaos.id === 'rat'){
+      const low = [...G.players].sort((a,b) => a.hp - b.hp)[0];
+      G.turnIdx = G.order.indexOf(low);
+    }
+    if(G.chaos.id === 'mystery'){
+      G.players.forEach(p => p.items.push(pick(Object.keys(ITEMS))));
+    }
+  }
+
+  // Galaxy Brain premonitions
+  G.players.forEach(p => {
+    if(hasAbility(p, 'galaxy')) galaxyReveal(p);
+  });
+
+  // ensure current player is alive
+  if(!curPlayer().alive) advanceTurn();
+}
+
+function buildChamber(){
+  const arr = [];
+  for(let i = 0; i < 6; i++) arr.push({live: i < G.liveCount, revealed:false, fired:false});
+  G.chambers = shuffle(arr);
+  G.pos = 0;
+  G.players.forEach(p => p.knowledge = {});
+}
+
+function reloadChamber(){
+  buildChamber();
+  log(`🔄 Out of chambers — the revolver is reloaded (${G.liveCount} live, ${6-G.liveCount} blanks).`, 'info');
+  G.players.forEach(p => { if(hasAbility(p,'galaxy')) galaxyReveal(p); });
+  render();
+}
+
+function galaxyReveal(p){
+  const liveIdxs = [];
+  for(let i = G.pos; i < G.chambers.length; i++) if(G.chambers[i].live) liveIdxs.push(i);
+  if(liveIdxs.length){
+    const idx = pick(liveIdxs);
+    p.knowledge[idx] = true;
+    if(p.isHuman) log(`🧠 Galaxy Brain: chamber #${idx - G.pos + 1} ahead is LIVE.`, 'ability');
+  }
+}
+
+async function runRound(){
+  setupRound();
+  render();
+  log(`═══════ ROUND ${G.round} ═══════`, 'head');
+  log(`🔫 Chamber loaded: ${G.liveCount} LIVE, ${6 - G.liveCount} blanks.`, 'live');
+  if(G.chaos) log(`${G.chaos.icon} CHAOS EVENT — ${G.chaos.name}: ${G.chaos.desc}`, 'ability');
+  await sleep(600);
+
+  let guard = 0;
+  while(alivePlayers().length > 1 && guard++ < 400){
+    const p = curPlayer();
+    if(!p || !p.alive){ advanceTurn(); continue; }
+    await takeTurn(p);
+    if(alivePlayers().length <= 1) break;
+    advanceTurn();
+    render();
+  }
+
+  // Round end
+  const alive = alivePlayers();
+  await sleep(400);
+  if(alive.length === 1){
+    const w = alive[0];
+    w.roundWins++;
+    w.coins += 10;
+    log(`🏆 ${w.name} wins Round ${G.round}! (+10 coins)`, 'head');
+  } else {
+    log(`💀 Everybody died. The house wins this round.`, 'head');
+  }
+
+  // survival bonus
+  G.players.forEach(p => { if(p.alive && p.hp > 0){ p.coins += 3; } });
+  log(`💰 Survivors earn +3 coins.`, 'info');
+
+  render();
+  await modal(
+    `<h2>Round ${G.round} Over</h2>
+     <p>${alive.length === 1 ? `<b style="color:var(--gold);font-size:16px">${alive[0].name}</b> stands alone.` : 'Nobody survived. The house collects.'}</p>
+     <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;font-family:'Courier New',monospace;font-size:12px">
+       ${G.players.map(p => `<div style="display:flex;justify-content:space-between;color:${p.alive?'var(--text)':'var(--dim)'}">
+         <span>${p.name}</span><span>💰 ${p.coins} &nbsp;·&nbsp; 🏆 ${p.roundWins}</span></div>`).join('')}
+     </div>`,
+    [{label:'▶ Continue to Shop', cls:'primary', value:true}]
+  );
+}
+
+function advanceTurn(){
+  const p = G.order[G.turnIdx];
+  if(p && p.extraTurn && p.alive){
+    p.extraTurn = false;
+    log(`❤️‍🔥 ${p.name} takes an extra turn!`, 'ability');
+    return;
+  }
+  let guard = 0;
+  while(guard++ < 200){
+    G.turnIdx = (G.turnIdx + 1) % G.order.length;
+    const np = G.order[G.turnIdx];
+    if(!np.alive) continue;
+    if(np.skip > 0){
+      np.skip--;
+      log(`🔗 ${np.name} is handcuffed — turn skipped.`, 'item');
+      continue;
+    }
+    return;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TURN LOGIC
+   ═══════════════════════════════════════════════════════════════ */
+async function takeTurn(p){
+  if(!p.alive) return;
+  render();
+  log(`— ${p.name}'s turn —`, 'turn');
+  await sleep(p.isHuman ? 120 : 420);
+
+  p._taunted = false;
+  let guard = 0;
+  let again = true;
+
+  while(again && guard++ < 60){
+    again = false;
+    if(!p.alive || alivePlayers().length <= 1) return;
+
+    const action = await getAction(p);
+    if(!action) return;
+
+    if(action.type === 'shoot'){
+      const keep = await doShoot(p, action.target);
+      if(keep) again = true;
+    } else if(action.type === 'item'){
+      await useItem(p, action.item, action.target);
+      again = true;
+    } else if(action.type === 'ability'){
+      await useAbility(p, action.ability, action.target);
+      again = true;
+    } else if(action.type === 'taunt'){
+      await doTaunt(p);
+      again = true;
+    }
+  }
+
+  // sudden death
+  G.turnsSinceDamage++;
+  if(alivePlayers().length === 2 && G.turnsSinceDamage >= 6 && G.liveCount < 5){
+    G.liveCount = 5;
+    buildChamber();
+    log(`☠️ SUDDEN DEATH — the chamber is loaded with 5 LIVE rounds. Good luck.`, 'death');
+    render();
+  }
+}
+
+function getAction(p){
+  return p.isHuman ? humanAction(p) : botAction(p);
+}
+
+/* ---------- Human UI ---------- */
+function humanAction(p){
+  return new Promise(resolve => {
+    const el = $('#actions');
+    el.innerHTML = '';
+    let done = false;
+
+    const finish = a => {
+      if(done) return;
+      done = true;
+      el.innerHTML = '<div class="waiting">…</div>';
+      resolve(a);
+    };
+
+    const addBtn = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn ' + cls;
+      b.textContent = label;
+      b.onclick = fn;
+      el.appendChild(b);
+      return b;
+    };
+
+    // shoot self
+    addBtn('🔫 Shoot Yourself', 'danger', () => finish({type:'shoot', target:p}));
+
+    // shoot others
+    G.players.filter(o => o.alive && o !== p).forEach(o => {
+      addBtn(`🎯 ${o.name} (${o.hp}♥)`, '', () => finish({type:'shoot', target:o}));
+    });
+
+    // items
+    [...new Set(p.items)].forEach(key => {
+      const it = ITEMS[key];
+      const count = p.items.filter(x => x === key).length;
+      addBtn(`${it.icon} ${it.name}${count > 1 ? ' ×' + count : ''}`, 'item', async () => {
+        if(done) return;
+        if(key === 'cuffs'){
+          const t = await chooseTarget(p, 'Choose a player to handcuff');
+          if(!t) return;
+          finish({type:'item', item:key, target:t});
+        } else if(key === 'dealer'){
+          const ok = await dealerChoiceUI(p);
+          if(!ok) return;
+          finish({type:'item', item:key});
+        } else {
+          finish({type:'item', item:key});
+        }
+      });
+    });
+
+    // abilities
+    if(!G.blackout){
+      const ids = [p.ability, p.extraAbility].filter(Boolean);
+      [...new Set(ids)].forEach(id => {
+        const a = ABILITIES[id];
+        if(!a || !a.active) return;
+        if(p.usedThisRound[id]) return;
+        addBtn(`${a.icon} ${a.name}`, 'ability', async () => {
+          if(done) return;
+          if(['hotpotato','timethief','mimic'].includes(id)){
+            const t = await chooseTarget(p, `Choose a target for ${a.name}`);
+            if(!t) return;
+            finish({type:'ability', ability:id, target:t});
+          } else {
+            finish({type:'ability', ability:id});
+          }
+        });
+      });
+    }
+
+    // taunt
+    if(!p._taunted){
+      addBtn('🎤 Taunt', '', () => finish({type:'taunt'}));
+    }
+  });
+}
+
+function chooseTarget(p, title){
+  return new Promise(resolve => {
+    const ov = $('#overlay');
+    const others = G.players.filter(o => o.alive && o !== p);
+    let html = `<h2>${title}</h2><div class="targetlist">`;
+    others.forEach(o => {
+      html += `<button class="btn target" data-id="${o.id}">${o.name} — ${o.hp} ♥ · 💰 ${o.coins}</button>`;
+    });
+    html += `</div><button class="btn" id="cancelT">Cancel</button>`;
+    ov.innerHTML = `<div class="modal">${html}</div>`;
+    ov.classList.add('show');
+    ov.querySelectorAll('.target').forEach(b => {
+      b.onclick = () => {
+        const t = G.players.find(x => x.id == b.dataset.id);
+        closeOverlay(); resolve(t);
+      };
+    });
+    ov.querySelector('#cancelT').onclick = () => { closeOverlay(); resolve(null); };
+  });
+}
+
+function dealerChoiceUI(p){
+  return new Promise(resolve => {
+    const ov = $('#overlay');
+    const order = [];
+    for(let i = G.pos; i < G.chambers.length; i++) order.push(i);
+    let sel = null;
+
+    function draw(){
+      let html = `<h2>☠️ Dealer's Choice</h2>
+        <p>Rearrange the remaining chambers. Click one, then another, to swap. You see everything.</p>
+        <div class="chambers" id="dcRow">`;
+      order.forEach((chIdx, k) => {
+        const c = G.chambers[chIdx];
+        const cls = sel === k ? 'current' : '';
+        html += `<div class="chamber ${cls}" data-k="${k}">${c.live ? '💥' : '·'}</div>`;
+      });
+      html += `</div>
+        <div class="mbtns">
+          <button class="btn primary" id="dcDone">Confirm Order</button>
+          <button class="btn" id="dcCancel">Cancel</button>
+        </div>`;
+      ov.innerHTML = `<div class="modal">${html}</div>`;
+      ov.classList.add('show');
+
+      ov.querySelectorAll('#dcRow .chamber').forEach(el => {
+        el.onclick = () => {
+          const k = +el.dataset.k;
+          if(sel === null){ sel = k; }
+          else if(sel === k){ sel = null; }
+          else {
+            const tmp = order[sel]; order[sel] = order[k]; order[k] = tmp;
+            sel = null;
+          }
+          draw();
+        };
+      });
+      ov.querySelector('#dcDone').onclick = () => {
+        // rebuild chambers from order
+        const rest = [];
+        for(let i = G.pos; i < G.chambers.length; i++) rest.push(G.chambers[i]);
+        order.forEach((oldIdx, k) => { G.chambers[G.pos + k] = rest[order.indexOf(oldIdx)]; });
+        // simpler & safe: build mapping by value sequence
+        const vals = order.map(i => rest[i - G.pos] ? null : null); // placeholder
+        // actually order holds original indices -> map correctly
+        const rebuilt = order.map(origIdx => G.chambers[origIdx]);
+        // careful: G.chambers mutated? No, we haven't mutated yet.
+        for(let k = 0; k < rebuilt.length; k++) G.chambers[G.pos + k] = rebuilt[k];
+        closeOverlay();
+        resolve(true);
+      };
+      ov.querySelector('#dcCancel').onclick = () => { closeOverlay(); resolve(false); };
+    }
+    draw();
+  });
+}
+
+async function doTaunt(p){
+  p._taunted = true;
+  const line = pick(TAUNTS);
+  log(`🎤 ${p.name}: ${line}`, 'shot');
+  render();
+  await sleep(700);
+  if(Math.random() < 0.55){
+    p.coins += 1;
+    log(`The host laughs. ${p.name} earns +1 coin.`, 'info');
+  } else {
+    log(`The host is unmoved. No bonus.`, 'info');
+  }
+  render();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SHOOTING
+   ═══════════════════════════════════════════════════════════════ */
+async function doShoot(shooter, target){
+  if(!shooter.alive) return false;
+  const isSelf = shooter === target;
+  const chamber = G.chambers[G.pos];
+  if(!chamber) { reloadChamber(); return false; }
+
+  chamber.revealed = true;
+  chamber.fired = true;
+  G.pos++;
+
+  log(`🔫 ${shooter.name} points the revolver at ${isSelf ? 'themselves' : target.name}…`, 'shot');
+  render();
+  await sleep(560);
+
+  if(!chamber.live){
+    log(`CLICK. Blank.${isSelf ? ' ' + shooter.name + ' keeps the turn.' : ' Turn ends.'}`, 'blank');
+    render();
+    await sleep(260);
+    if(G.pos >= G.chambers.length) reloadChamber();
+    return isSelf;
+  }
+
+  log(`💥 BANG! Live round!`, 'live');
+  render();
+  await sleep(320);
+
+  // Hot Potato redirect
+  let victim = target;
+  if(shooter.hotPotato){
+    victim = shooter.hotPotato;
+    shooter.hotPotato = null;
+    log(`🥵 Hot Potato! The round lands on ${victim.name} instead.`, 'ability');
+  }
+
+  let dmg = 1;
+  if(shooter.sawed){ dmg += 1; shooter.sawed = false; log('🪚 Sawed barrel: +1 damage.', 'item'); }
+  if(hasAbility(shooter, 'overcharge')){ dmg += 1; log('💢 Overcharge: +1 damage.', 'ability'); }
+
+  await applyLiveRound(shooter, victim, dmg);
+
+  if(G.pos >= G.chambers.length) reloadChamber();
+  render();
+  return false;
+}
+
+async function applyLiveRound(shooter, victim, dmg){
+  if(!victim.alive) return;
+
+  // Lucky Bastard
+  if(hasAbility(victim, 'lucky') && Math.random() < 0.25){
+    log(`🍀 ${victim.name}'s Lucky Bastard — the round is a dud!`, 'ability');
+    return;
+  }
+  // Mirror Shard
+  if(victim.mirror && victim !== shooter){
+    victim.mirror = false;
+    log(`🪞 ${victim.name}'s Mirror Shard reflects the round back at ${shooter.name}!`, 'ability');
+    await dealDamage(shooter, dmg, victim);
+    return;
+  }
+
+  if(victim !== shooter) shooter.coins += 2;
+  await dealDamage(victim, dmg, shooter);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DAMAGE / DEATH
+   ═══════════════════════════════════════════════════════════════ */
+async function dealDamage(player, amount, source, opts = {}){
+  if(!player || !player.alive || amount <= 0) return;
+  amount = Math.round(amount * G.dmgMult);
+  G.turnsSinceDamage = 0;
+
+  // Juggernaut
+  if(hasAbility(player, 'juggernaut') && !player.usedThisGame.juggernaut){
+    player.usedThisGame.juggernaut = true;
+    log(`🗿 ${player.name}'s Juggernaut absorbs the hit — 0 damage!`, 'ability');
+    render();
+    return;
+  }
+  // Kevlar
+  if(player.kevlar){
+    player.kevlar = false;
+    log(`🛡️ ${player.name}'s Kevlar Vest blocks the damage!`, 'ability');
+    render();
+    return;
+  }
+
+  player.hp -= amount;
+  log(`💔 ${player.name} takes ${amount} damage (${Math.max(0, player.hp)} HP left).`, 'dmg');
+  render();
+  await sleep(260);
+
+  // Echo
+  if(hasAbility(player, 'echo') && source && source !== player && source.alive && !opts.noEcho){
+    log(`📢 ${player.name}'s Echo rings out!`, 'ability');
+    await dealDamage(source, 1, null, {noEcho:true});
+  }
+
+  if(player.hp <= 0) await handleDeath(player);
+}
+
+async function handleDeath(player){
+  player.hp = 0;
+  player.alive = false;
+  log(`☠️ ${player.name} is down!`, 'death');
+  render();
+  await sleep(320);
+
+  if(!player.boughtBack && player.coins >= 8){
+    let wants = false;
+    if(player.isHuman){
+      wants = await modal(
+        `<h2>You're Down!</h2>
+         <p>Buy back in for <b style="color:var(--gold)">8 coins</b>?<br>You'll respawn with 1 HP. (You have ${player.coins} 💰 — once per round.)</p>`,
+        [{label:'💉 Buy Back In (8 💰)', cls:'primary', value:true},
+         {label:'Stay Down', value:false}]
+      );
+    } else {
+      wants = player.coins >= 8 && Math.random() < 0.85;
+    }
+    if(wants){
+      player.coins -= 8;
+      player.hp = 1;
+      player.alive = true;
+      player.boughtBack = true;
+      log(`💉 ${player.name} buys back in with 1 HP!`, 'ability');
+      render();
+      await sleep(320);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ITEMS
+   ═══════════════════════════════════════════════════════════════ */
+async function useItem(p, key, target){
+  const idx = p.items.indexOf(key);
+  if(idx < 0) return;
+  p.items.splice(idx, 1);
+  const it = ITEMS[key];
+  log(`${p.name} uses ${it.icon} ${it.name}.`, 'item');
+  render();
+  await sleep(300);
+
+  switch(key){
+    case 'glass': {
+      const c = G.chambers[G.pos];
+      if(c){ c.revealed = true; log(`🔍 The current chamber is ${c.live ? 'LIVE' : 'a BLANK'}.`, 'info'); }
+      break;
+    }
+    case 'beer': {
+      const c = G.chambers[G.pos];
+      if(c){
+        c.revealed = true; c.fired = true;
+        log(`🍺 Ejected: ${c.live ? 'LIVE' : 'BLANK'}.`, c.live ? 'live' : 'blank');
+        G.pos++;
+        if(G.pos >= G.chambers.length) reloadChamber();
+      }
+      break;
+    }
+    case 'cig': {
+      p.hp = Math.min(3, p.hp + 1);
+      log(`🚬 ${p.name} heals to ${p.hp} HP.`, 'item');
+      break;
+    }
+    case 'saw': {
+      p.sawed = true;
+      log(`🪚 ${p.name}'s next shot deals 2 damage.`, 'item');
+      break;
+    }
+    case 'cuffs': {
+      if(target){ target.skip += 1; log(`🔗 ${target.name} will skip their next turn.`, 'item'); }
+      break;
+    }
+    case 'magnate': {
+      const c = G.chambers[G.pos];
+      if(c){ c.live = false; log(`🧲 The next chamber is forced to be a BLANK.`, 'info'); }
+      break;
+    }
+    case 'grenade': {
+      log(`💣 GRENADE! Everyone takes damage!`, 'dmg');
+      const all = G.players.filter(x => x.alive);
+      for(const x of all){ await dealDamage(x, 1, null); await sleep(150); }
+      break;
+    }
+    case 'dice': {
+      G.liveCount = Math.min(5, G.liveCount + (Math.random() < 0.35 ? 1 : 0));
+      buildChamber();
+      log(`🎲 The chamber is rerolled: ${G.liveCount} live, ${6 - G.liveCount} blanks.`, 'info');
+      G.players.forEach(x => { if(hasAbility(x, 'galaxy')) galaxyReveal(x); });
+      break;
+    }
+    case 'adrenaline': {
+      p.extraTurn = true;
+      log(`❤️‍🔥 ${p.name} will take an extra turn.`, 'item');
+      break;
+    }
+    case 'kevlar': {
+      p.kevlar = true;
+      log(`🛡️ ${p.name} is protected by a Kevlar Vest.`, 'item');
+      break;
+    }
+    case 'mirror': {
+      p.mirror = true;
+      log(`🪞 ${p.name} will reflect the next live round.`, 'item');
+      break;
+    }
+    case 'dealer': {
+      log(`☠️ ${p.name} quietly rearranges the chamber…`, 'item');
+      if(!p.isHuman){
+        // bot: put a blank up front if possible
+        const blanks = [], lives = [];
+        for(let i = G.pos; i < G.chambers.length; i++){
+          (G.chambers[i].live ? lives : blanks).push(G.chambers[i]);
+        }
+        const reordered = [...blanks, ...lives];
+        for(let k = 0; k < reordered.length; k++) G.chambers[G.pos + k] = reordered[k];
+      }
+      break;
+    }
+  }
+  render();
+  await sleep(240);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ABILITIES
+   ═══════════════════════════════════════════════════════════════ */
+async function useAbility(p, id, target){
+  if(G.blackout){ log(`🕳️ Blackout — abilities are disabled.`, 'info'); return; }
+  if(p.usedThisRound[id]) return;
+  p.usedThisRound[id] = true;
+  const a = ABILITIES[id];
+  log(`${p.name} triggers ${a.icon} ${a.name}.`, 'ability');
+  render();
+  await sleep(320);
+
+  switch(id){
+    case 'sixth': {
+      const c = G.chambers[G.pos];
+      if(c){
+        p.knowledge[G.pos] = c.live;
+        if(p.isHuman) log(`👁️ The next chamber is ${c.live ? 'LIVE' : 'a BLANK'}.`, 'ability');
+      }
+      break;
+    }
+    case 'hotpotato': {
+      if(target){ p.hotPotato = target; log(`🥵 ${target.name} will take ${p.name}'s next shot.`, 'ability'); }
+      break;
+    }
+    case 'sleight': {
+      const remaining = [];
+      for(let i = G.pos; i < G.chambers.length; i++) remaining.push(i);
+      if(remaining.length > 1){
+        const other = pick(remaining.filter(i => i !== G.pos)) ?? G.pos;
+        const tmp = G.chambers[G.pos];
+        G.chambers[G.pos] = G.chambers[other];
+        G.chambers[other] = tmp;
+        log(`🃏 ${p.name} swaps the current chamber with another.`, 'ability');
+      }
+      break;
+    }
+    case 'timethief': {
+      if(target){
+        target.skip += 1;
+        p.extraTurn = true;
+        log(`⏳ ${p.name} steals ${target.name}'s next turn!`, 'ability');
+      }
+      break;
+    }
+    case 'mimic': {
+      if(target){
+        const copied = target.ability;
+        p.extraAbility = copied;
+        log(`🎭 ${p.name} copies ${target.name}'s ${ABILITIES[copied].icon} ${ABILITIES[copied].name}!`, 'ability');
+        if(['sixth','sleight','timethief','hotpotato'].includes(copied) && !p.usedThisRound[copied]){
+          // instant activation for instant abilities
+          await useAbility(p, copied, target);
+        }
+      }
+      break;
+    }
+  }
+  render();
+  await sleep(200);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   AI
+   ═══════════════════════════════════════════════════════════════ */
+async function botAction(p){
+  const el = $('#actions');
+  el.innerHTML = `<div class="waiting">🤖 ${p.name} is thinking…</div>`;
+  await sleep(600 + rnd(500));
+
+  const opponents = G.players.filter(o => o.alive && o !== p);
+  if(opponents.length === 0) return {type:'shoot', target:p};
+
+  const known = p.knowledge[G.pos];  // true live, false blank, undefined unknown
+  const weakest = [...opponents].sort((a,b) => a.hp - b.hp)[0];
+  const richest = [...opponents].sort((a,b) => b.coins - a.coins)[0];
+
+  /* --- healing --- */
+  if(p.hp < 3 && hasItem(p, 'cig')) return {type:'item', item:'cig'};
+
+  /* --- known blank → shoot self --- */
+  if(known === false) return {type:'shoot', target:p};
+
+  /* --- known live → shoot the weakest --- */
+  if(known === true) return {type:'shoot', target:weakest};
+
+  /* --- information tools --- */
+  if(!G.blackout && hasAbility(p,'sixth') && !p.usedThisRound['sixth'])
+    return {type:'ability', ability:'sixth'};
+
+  if(hasItem(p,'glass') && Math.random() < 0.5)
+    return {type:'item', item:'glass'};
+
+  /* --- magnate → blank → then self-shoot --- */
+  if(hasItem(p,'magnate')){
+    p.knowledge[G.pos] = false;
+    return {type:'item', item:'magnate'};
+  }
+
+  /* --- beer to dump a scary chamber --- */
+  if(hasItem(p,'beer') && Math.random() < 0.5)
+    return {type:'item', item:'beer'};
+
+  /* --- defensive gear --- */
+  if(hasItem(p,'kevlar') && p.hp <= 2) return {type:'item', item:'kevlar'};
+  if(hasItem(p,'mirror') && p.hp <= 2) return {type:'item', item:'mirror'};
+
+  /* --- aggression tools --- */
+  if(hasItem(p,'cuffs') && Math.random() < 0.6)
+    return {type:'item', item:'cuffs', target:richest};
+  if(hasItem(p,'saw') && Math.random() < 0.4)
+    return {type:'item', item:'saw'};
+
+  if(hasItem(p,'grenade')){
+    const hurt = G.players.filter(x => x.alive && x.hp <= 1).length;
+    if(hurt >= 2 || (hurt >= 1 && p.hp > 1)) return {type:'item', item:'grenade'};
+  }
+
+  /* --- ability aggression --- */
+  if(!G.blackout){
+    if(hasAbility(p,'hotpotato') && !p.usedThisRound['hotpotato'] && Math.random() < 0.35)
+      return {type:'ability', ability:'hotpotato', target:weakest};
+    if(hasAbility(p,'sleight') && !p.usedThisRound['sleight'] && Math.random() < 0.4)
+      return {type:'ability', ability:'sleight'};
+    if(hasAbility(p,'timethief') && !p.usedThisRound['timethief'] && Math.random() < 0.3)
+      return {type:'ability', ability:'timethief', target:richest};
+  }
+
+  /* --- extra turn / rerolls --- */
+  if(hasItem(p,'dice') && G.liveCount >= 4 && Math.random() < 0.4)
+    return {type:'item', item:'dice'};
+  if(hasItem(p,'adrenaline') && Math.random() < 0.35)
+    return {type:'item', item:'adrenaline'};
+
+  /* --- default: shoot the weakest opponent --- */
+  return {type:'shoot', target:weakest};
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SHOP
+   ═══════════════════════════════════════════════════════════════ */
+async function shopPhase(){
+  // bots shop first
+  G.players.forEach(p => { if(!p.isHuman) botShop(p); });
+  await humanShop();
+}
+
+function botShop(p){
+  let budget = p.coins;
+  const affordable = Object.entries(ITEMS)
+    .filter(([id, it]) => it.cost * (G.sale ? 0.5 : 1) <= budget)
+    .sort((a,b) => a[1].cost - b[1].cost);
+
+  const wants = 1 + rnd(2);
+  for(let i = 0; i < wants && affordable.length; i++){
+    const entry = pick(affordable);
+    const cost = Math.ceil(entry[1].cost * (G.sale ? 0.5 : 1));
+    if(cost > p.coins) continue;
+    p.coins -= cost;
+    p.items.push(entry[0]);
+    affordable.splice(affordable.indexOf(entry), 1);
+  }
+}
+
+function humanShop(){
+  return new Promise(resolve => {
+    const p = G.players[0];
+
+    function draw(){
+      let html = `<h2>🛒 The Shop</h2>
+        <div class="shopcoins">💰 ${p.coins} coins${G.sale ? ' <span style="color:var(--green);font-size:13px">— CLEARANCE SALE (half price!)</span>' : ''}</div>
+        <div class="shop-grid">`;
+      Object.entries(ITEMS).forEach(([id, it]) => {
+        const cost = Math.ceil(it.cost * (G.sale ? 0.5 : 1));
+        const can = p.coins >= cost;
+        html += `<div class="shopitem ${can ? '' : 'poor'}" data-id="${id}">
+          <div class="si-icon">${it.icon}</div>
+          <div class="si-name">${it.name}</div>
+          <div class="si-desc">${it.desc}</div>
+          <div class="si-cost">${cost} 💰</div>
+        </div>`;
+      });
+      html += `</div>
+        <div class="shoprow">
+          <button class="btn ability" id="swapAbility">🎲 Swap Ability (6 💰)</button>
+          <button class="btn primary" id="doneShop">▶ START ROUND ${G.round + 1}</button>
+        </div>
+        <div class="shopinv">YOUR ITEMS: ${p.items.length ? p.items.map(i => ITEMS[i].icon).join(' ') : 'none'}</div>
+        <div style="margin-top:8px;font-size:11px;color:var(--dim)">Your ability: ${ABILITIES[p.ability].icon} ${ABILITIES[p.ability].name}</div>`;
+
+      const ov = $('#overlay');
+      ov.innerHTML = `<div class="modal wide">${html}</div>`;
+      ov.classList.add('show');
+
+      ov.querySelectorAll('.shopitem').forEach(el => {
+        el.onclick = () => {
+          const id = el.dataset.id;
+          const cost = Math.ceil(ITEMS[id].cost * (G.sale ? 0.5 : 1));
+          if(p.coins < cost) return;
+          p.coins -= cost;
+          p.items.push(id);
+          log(`${p.name} buys ${ITEMS[id].icon} ${ITEMS[id].name} for ${cost} coins.`, 'item');
+          render();
+          draw();
+        };
+      });
+
+      ov.querySelector('#swapAbility').onclick = async () => {
+        if(p.coins < 6) return;
+        const picked = await abilitySwapUI(p);
+        if(picked){
+          p.coins -= 6;
+          p.ability = picked;
+          log(`${p.name} swaps ability to ${ABILITIES[picked].icon} ${ABILITIES[picked].name} for 6 coins.`, 'ability');
+          render();
+        }
+        draw();
+      };
+
+      ov.querySelector('#doneShop').onclick = () => {
+        closeOverlay();
+        resolve();
+      };
+    }
+    draw();
+  });
+}
+
+function abilitySwapUI(p){
+  return new Promise(resolve => {
+    const ov = $('#overlay');
+    let html = `<h2>Swap Ability (6 💰)</h2><div class="ability-grid">`;
+    Object.entries(ABILITIES).forEach(([id, a]) => {
+      if(id === p.ability) return;
+      html += `<div class="abtn" data-id="${id}">
+        <div class="ai">${a.icon}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div></div>`;
+    });
+    html += `</div><div class="mbtns"><button class="btn" id="cancelSwap">Cancel</button></div>`;
+    ov.innerHTML = `<div class="modal wide">${html}</div>`;
+    ov.classList.add('show');
+    ov.querySelectorAll('.abtn').forEach(el => {
+      el.onclick = () => { closeOverlay(); resolve(el.dataset.id); };
+    });
+    ov.querySelector('#cancelSwap').onclick = () => { closeOverlay(); resolve(null); };
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   END
+   ═══════════════════════════════════════════════════════════════ */
+function showMatchEnd(){
+  const sorted = [...G.players].sort((a,b) => b.roundWins - a.roundWins || b.coins - a.coins);
+  const winner = sorted[0];
+  const youWon = winner.isHuman;
+  const ov = $('#overlay');
+  ov.innerHTML = `<div class="modal">
+    <h1>${youWon ? '🏆 YOU WIN' : '💀 MATCH OVER'}</h1>
+    <p style="font-size:15px;color:var(--text);margin-bottom:16px">
+      <b style="color:var(--gold)">${winner.name}</b> takes the match with ${winner.roundWins} round win${winner.roundWins === 1 ? '' : 's'}.
+    </p>
+    <div style="display:flex;flex-direction:column;gap:6px;font-family:'Courier New',monospace;font-size:12px;margin-bottom:18px">
+      ${sorted.map((p,i) => `<div style="display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;background:${i===0?'#241a08':'#12121a'};color:${i===0?'var(--gold)':'var(--dim)'}">
+        <span>${i+1}. ${p.name}</span><span>🏆 ${p.roundWins} &nbsp;·&nbsp; 💰 ${p.coins}</span></div>`).join('')}
+    </div>
+    <div class="mbtns">
+      <button class="btn primary" id="againBtn">🔫 Play Again</button>
+    </div>
+  </div>`;
+  ov.classList.add('show');
+  ov.querySelector('#againBtn').onclick = () => {
+    closeOverlay();
+    $('#players').innerHTML = '';
+    $('#chambers').innerHTML = '';
+    $('#log').innerHTML = '';
+    $('#actions').innerHTML = '';
+    $('#hud').innerHTML = '';
+    startScreen();
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RENDERING
+   ═══════════════════════════════════════════════════════════════ */
+function render(){
+  if(!G) return;
+  renderHud();
+  renderPlayers();
+  renderChambers();
+}
+
+function renderHud(){
+  const el = $('#hud');
+  el.innerHTML = `
+    <span>ROUND <b>${G.round}</b></span>
+    <span class="live">🔴 ${G.liveCount} LIVE</span>
+    <span>⚪ ${6 - G.liveCount} BLANKS</span>
+    ${G.chaos ? `<span class="chaos">${G.chaos.icon} ${G.chaos.name}</span>` : ''}
+    ${G.blackout ? `<span class="chaos">🕳️ BLACKOUT</span>` : ''}
+  `;
+}
+
+function renderPlayers(){
+  const el = $('#players');
+  el.innerHTML = '';
+  const active = G.order[G.turnIdx];
+  G.players.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'pcard'
+      + (p === active && p.alive ? ' active' : '')
+      + (!p.alive ? ' dead' : '')
+      + (p.isHuman ? ' you' : '');
+
+    const hearts = '❤️'.repeat(Math.max(0, p.hp)) + '🖤'.repeat(Math.max(0, 3 - p.hp));
+    const ab = ABILITIES[p.ability];
+    let status = '';
+    if(p.kevlar) status += '🛡️';
+    if(p.mirror) status += '🪞';
+    if(p.sawed) status += '🪚';
+    if(p.skip > 0) status += '🔗';
+    if(p.extraAbility) status += ABILITIES[p.extraAbility].icon;
+
+    card.innerHTML = `
+      ${p === active && p.alive ? '<div class="turnflag">TURN</div>' : ''}
+      <div class="pname"><span>${p.name}</span><span class="ab" title="${ab.name}: ${ab.desc}">${ab.icon}</span></div>
+      <div class="php">${hearts}</div>
+      <div class="prow"><span>💰 ${p.coins}</span><span>🏆 ${p.roundWins}</span></div>
+      <div class="pitems">${p.items.length ? p.items.map(i => ITEMS[i].icon).join(' ') : '<span style="opacity:.25">—</span>'}</div>
+      <div class="pstat">${status}</div>
+    `;
+    el.appendChild(card);
+  });
+}
+
+function renderChambers(){
+  const el = $('#chambers');
+  el.innerHTML = '';
+  const human = G.players[0];
+  G.chambers.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'chamber';
+    let txt = '?';
+    if(i < G.pos){
+      d.classList.add('fired');
+      txt = c.live ? '💥' : '·';
+    } else if(i === G.pos){
+      d.classList.add('current');
+      if(c.revealed) txt = c.live ? '💥' : '·';
+      else if(human && human.knowledge[i] !== undefined) txt = human.knowledge[i] ? '💥' : '·';
+    } else {
+      if(human && human.knowledge[i] !== undefined) txt = human.knowledge[i] ? '💥' : '·';
+    }
+    d.textContent = txt;
+    el.appendChild(d);
+  });
+
+  const note = $('#note');
+  const c = G.chambers[G.pos];
+  if(!c) note.textContent = 'Reloading…';
+  else if(human && human.knowledge[G.pos] !== undefined)
+    note.textContent = `👁️ You sense: ${human.knowledge[G.pos] ? 'LIVE ROUND' : 'blank'}`;
+  else if(c.revealed)
+    note.textContent = `🔍 Revealed: ${c.live ? 'LIVE ROUND' : 'blank'}`;
+  else
+    note.textContent = `${G.chambers.length - G.pos} chamber${G.chambers.length - G.pos === 1 ? '' : 's'} left`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   GO
+   ═══════════════════════════════════════════════════════════════ */
+startScreen();
+</script>
+</body>
+</html>
